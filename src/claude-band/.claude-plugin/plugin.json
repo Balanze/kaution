@@ -1,0 +1,1 @@
+{ "name": "kaution-band", "version": "0.1.0", "description": "What needs you in KAUTION, above the prompt, with a button for the dashboard. Remove it with: kaution band off", "types": "./types/index.d.ts" }

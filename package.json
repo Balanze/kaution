@@ -1,0 +1,54 @@
+{
+  "name": "kaution",
+  "version": "0.1.0",
+  "description": "See and govern what AI coding agents do on your computer: activity, alerts, access, guardrails and an audit log. Local only.",
+  "keywords": [
+    "ai-agents",
+    "coding-agents",
+    "observability",
+    "security",
+    "audit-log",
+    "prompt-injection",
+    "secrets",
+    "guardrails",
+    "mcp",
+    "local-first"
+  ],
+  "homepage": "https://github.com/Balanze/kaution#readme",
+  "bugs": {
+    "url": "https://github.com/Balanze/kaution/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Balanze/kaution.git"
+  },
+  "license": "MIT",
+  "author": "Balanze",
+  "type": "module",
+  "os": [
+    "darwin",
+    "win32",
+    "linux"
+  ],
+  "engines": {
+    "node": "^22.20.0 || >=24.7.0"
+  },
+  "bin": {
+    "kaution": "bin/kaution.js"
+  },
+  "files": [
+    "bin/*.js",
+    "dist",
+    "web"
+  ],
+  "scripts": {
+    "start": "node bin/kaution.js start",
+    "scan": "node bin/kaution.js scan",
+    "build": "node --disable-warning=ExperimentalWarning scripts/build.ts",
+    "prepack": "npm run build"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  }
+}

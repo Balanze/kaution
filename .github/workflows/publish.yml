@@ -1,0 +1,38 @@
+# Publishes the package to npm when a version tag is pushed. The tag has to match "version" in package.json: v0.1.0 for 0.1.0.
+name: Publish
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: read
+  id-token: write # lets npm confirm that the package was built here
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          registry-url: 'https://registry.npmjs.org'
+          package-manager-cache: false
+      - name: The tag matches the version
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::The tag is $GITHUB_REF_NAME, but package.json says $version"
+            exit 1
+          fi
+      - name: Pack it, install it and start it
+        run: |
+          mkdir "$RUNNER_TEMP/pack" "$RUNNER_TEMP/app"
+          npm pack --pack-destination "$RUNNER_TEMP/pack"
+          cd "$RUNNER_TEMP/app"
+          npm init -y > /dev/null
+          npm install "$RUNNER_TEMP"/pack/kaution-*.tgz
+          npx --no-install kaution --help
+      - name: Publish the package that was checked
+        run: npm publish "$RUNNER_TEMP"/pack/kaution-*.tgz --provenance --access public
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

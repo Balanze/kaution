@@ -1,6 +1,6 @@
 {
   "name": "kaution",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "See and govern what AI coding agents do on your computer: activity, alerts, access, guardrails and an audit log. Local only.",
   "keywords": [
     "ai-agents",

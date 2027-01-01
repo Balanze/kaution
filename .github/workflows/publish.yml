@@ -51,6 +51,19 @@ jobs:
           else
             echo "::warning::A release will need these secrets:$missing"
           fi
+      # Found out here, not after the apps are out: a token that has ended, or that can't reach the site's repo
+      - name: The site's token works
+        env:
+          GH_TOKEN: ${{ secrets.SITE_TOKEN }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            exit 0
+          fi
+          if [ "$(gh api repos/Balanze/kaution-site --jq .full_name)" != Balanze/kaution-site ]; then
+            echo "::error::SITE_TOKEN can't reach the site's repo. It may have ended"
+            exit 1
+          fi
+          echo "::notice::SITE_TOKEN reaches the site's repo"
 
   checks:
     name: Checks

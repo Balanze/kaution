@@ -8,7 +8,8 @@
   "engines": { "node": ">=24.7" },
   "scripts": {
     "build": "node build.js",
-    "test": "node --test --disable-warning=ExperimentalWarning \"test/*.test.js\""
+    "test": "node --test --test-force-exit --test-timeout=300000 --disable-warning=ExperimentalWarning \"test/*.test.js\"",
+    "test:github": "node --test --test-force-exit --test-timeout=300000 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=./test/annotate.js --test-reporter-destination=stdout --disable-warning=ExperimentalWarning"
   },
   "devDependencies": { "@tauri-apps/cli": "2.13.1" }
 }

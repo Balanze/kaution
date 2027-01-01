@@ -38,16 +38,23 @@ const close = p => until(() => spawnSync('powershell.exe', ['-NoProfile', '-NonI
 const pages = port => fetch(`http://127.0.0.1:${port + 100}/json`).then(r => r.json()).then(l => l.filter(x => x.type === 'page')).catch(() => []);
 const isPanel = x => x.url.includes('panel.html');
 async function page(port, pick, what) {
-  const t = await until(async () => (await pages(port)).find(pick), what);
+  const t = await until(async () => (await pages(port)).find(pick), what).catch(async e => {
+    const open = (await pages(port)).map(x => x.url).join(', ') || 'none';
+    throw new Error(`${e.message}. Pages open: ${open}. Dashboard: ${JSON.stringify(await meta(port))}`);
+  });
   const ws = new WebSocket(t.webSocketDebuggerUrl); await new Promise((ok, no) => { ws.onopen = ok; ws.onerror = no; }); let n = 0; const wait = new Map();
   ws.onmessage = m => { const d = JSON.parse(m.data); wait.get(d.id)?.(d.result); };
   const ask = (method, params = {}) => new Promise(r => { wait.set(++n, r); ws.send(JSON.stringify({ id: n, method, params })); });
-  const run = async e => (await ask('Runtime.evaluate', { expression: e, awaitPromise: true, returnByValue: true, userGesture: true })).result?.value;
+  const run = async e => (await ask('Runtime.evaluate', { expression: e, awaitPromise: true, returnByValue: true, userGesture: true }))?.result?.value;
   return { run, text: () => run('document.body.innerText'), press: words => run(`[...document.querySelectorAll('button')].find(b => b.innerText.includes(${JSON.stringify(words)})).click()`), end: () => ws.close(),
     shot: async file => writeFileSync(file, Buffer.from((await ask('Page.captureScreenshot')).data, 'base64')) };
 }
 const panel = port => page(port, isPanel, 'the panel');
-const dashboard = port => page(port, x => x.url.startsWith(`http://localhost:${port}/`), 'the dashboard in its window');
+// The window first holds the page shown while Kaution starts, which may ask the app things. The dashboard may not, so wait until it is there
+async function dashboard(port) {
+  const ours = `http://localhost:${port}`, w = await page(port, x => x.url.startsWith(`${ours}/`), 'the dashboard in its window');
+  await until(() => w.run(`location.origin === ${JSON.stringify(ours)} && document.readyState === 'complete'`), 'the dashboard to be loaded'); return w;
+}
 after(async () => {
   for (const p of running) p.kill();
   await nap(2500);

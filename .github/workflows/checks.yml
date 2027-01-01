@@ -73,11 +73,15 @@ jobs:
           node build.js --release
       - name: Test its Rust code
         run: cd tauri && cargo test --locked
-      - name: Use the app and its installer
+      - name: Use the app
+        timeout-minutes: 10
         run: |
           mkdir -p out/shots
-          KAUTION_SHOTS="$(cygpath -w "$PWD/out/shots")" node --test --test-reporter=spec --disable-warning=ExperimentalWarning test/exe.test.js
-          node --test --test-reporter=spec --disable-warning=ExperimentalWarning test/installer.test.js
+          KAUTION_SHOTS="$(cygpath -w "$PWD/out/shots")" npm run test:github -- test/exe.test.js
+      - name: Install it and remove it
+        if: success() || failure()
+        timeout-minutes: 10
+        run: npm run test:github -- test/installer.test.js
       - uses: actions/upload-artifact@v6
         with:
           name: app-windows
@@ -143,7 +147,8 @@ jobs:
       - name: Test its Rust code
         run: cd tauri && cargo test --locked
       - name: Use the app
-        run: node --test --test-reporter=spec --disable-warning=ExperimentalWarning test/mac.test.js
+        timeout-minutes: 15
+        run: npm run test:github -- test/mac.test.js
       - uses: actions/upload-artifact@v6
         with:
           name: app-mac

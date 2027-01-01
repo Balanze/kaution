@@ -21,7 +21,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: [ubuntu-latest, windows-latest] # macOS is in the job "mac"
         node: ['22.20.0', '24.7.0', '26.15.1'] # the oldest that package.json allows, and the newest
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
@@ -35,14 +35,7 @@ jobs:
           node-version: ${{ matrix.node }}
           package-manager-cache: false
       - name: Pack it, install it and run it
-        run: |
-          mkdir ../pack ../app
-          npm pack --pack-destination ../pack
-          cd ../app
-          npm init -y > /dev/null
-          npm install ../pack/kaution-*.tgz
-          npx --no-install kaution --version
-          npx --no-install kaution scan
+        run: bash .github/try-package.sh
       - name: What the desktop app is told
         if: matrix.node == env.APP_NODE
         run: node --test --disable-warning=ExperimentalWarning desktop/test/tray.test.js
@@ -101,7 +94,7 @@ jobs:
           path: desktop/out/shots
 
   mac:
-    name: Mac app
+    name: npm and Mac app, macOS
     runs-on: macos-latest
     timeout-minutes: 60
     defaults:
@@ -110,10 +103,30 @@ jobs:
         working-directory: desktop
     steps:
       - uses: actions/checkout@v6
+      # The npm package, as in the job "package". GitHub has few Macs to give, so one does it all
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22.20.0'
+          package-manager-cache: false
+      - name: npm package, Node 22.20.0
+        working-directory: .
+        run: bash .github/try-package.sh
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24.7.0'
+          package-manager-cache: false
+      - name: npm package, Node 24.7.0
+        working-directory: .
+        run: bash .github/try-package.sh
       - uses: actions/setup-node@v6
         with:
           node-version: ${{ env.APP_NODE }}
           package-manager-cache: false
+      - name: npm package, Node ${{ env.APP_NODE }}
+        working-directory: .
+        run: bash .github/try-package.sh
+      - name: What the desktop app is told
+        run: node --test --disable-warning=ExperimentalWarning test/tray.test.js
       - uses: actions/cache@v5
         with:
           path: |

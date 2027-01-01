@@ -77,8 +77,8 @@ describe('Kaution.exe', { concurrency: true, skip: process.platform !== 'win32' 
     await until(async () => (await meta(h.port))?.reading === false, 'the logs to be read');
     const tray = await until(async () => { const t = await get(h.port, '/api/tray'); return t?.total && t; }, 'something that needs you'), one = tray.alerts.find(a => a.session && a.project);
     assert.equal(tray.total, (await get(h.port, '/api/nav')).triage.act, 'the same number as Triage'); assert.ok(one, 'an alert with its project and session');
-    const p = await panel(h.port), words = await until(async () => { const t = await p.text(); return t.includes('need') && t; }, 'the panel to be drawn');
-    for (const said of [one.title, one.project, `Session: ${one.session.title}`]) assert.ok(words.includes(said), said);
+    const p = await panel(h.port); // it asks every few seconds, so it may still show less
+    for (const said of [one.title, one.project, `Session: ${one.session.title}`]) await until(async () => (await p.text())?.includes(said), `the panel to say "${said}"`);
     if (process.env.KAUTION_SHOTS) await p.shot(join(process.env.KAUTION_SHOTS, 'panel.png'));
 
     await p.press(one.title); await until(() => w.run(`location.hash === ${JSON.stringify(one.go)}`), 'the case to open');

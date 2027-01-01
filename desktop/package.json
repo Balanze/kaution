@@ -1,6 +1,5 @@
 {
   "name": "kaution-desktop",
-  "version": "0.1.0",
   "description": "Builds Kaution for Windows and Mac: an icon beside the clock or in the menu bar, a small panel, and the KAUTION dashboard in a window, with nothing to install first.",
   "private": true,
   "type": "module",

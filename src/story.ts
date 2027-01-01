@@ -196,7 +196,6 @@ export function saveStories(db: Db, touched: Iterable<string>): number {
 export function getStory(db: Db, id: string): any {
   const r = db.prepare('SELECT json, built_at FROM stories WHERE session_id=?').get(id) as any;
   if (!r) return null;
-  const c = db.prepare("SELECT json, made_at FROM summaries WHERE scope='session' AND id=?").get(id) as any;
   const label = db.prepare('SELECT label_sens, label_priv, label_source FROM sessions WHERE id=?').get(id) as any;
   const via = (db.prepare('SELECT via FROM sessions WHERE id=?').get(id) as any)?.via ?? null;
   const story = JSON.parse(r.json);
@@ -206,5 +205,5 @@ export function getStory(db: Db, id: string): any {
   // names are looked up each time, not saved with the story: a rename shows at once and survives rebuilds
   const mine = renamed(db, 'session', id);
   const vote = db.prepare('SELECT good FROM ratings WHERE session_id=?').get(id) as any;
-  return { ...story, via, gone: goneOf(db, id), good: vote ? !!vote.good : null, title: mine ?? story.title, recorded: story.title, renamed: mine != null, projectName: projectName(db, story.project), built: r.built_at, label: { ...label, closed: !!story.project && !!db.prepare("SELECT 1 FROM projects WHERE path=? AND label_sens='Restricted' AND label_source='user'").get(story.project) }, context, claude: c ? { ...JSON.parse(c.json), at: c.made_at, stale: story.ended > c.made_at } : null };
+  return { ...story, via, gone: goneOf(db, id), good: vote ? !!vote.good : null, title: mine ?? story.title, recorded: story.title, renamed: mine != null, projectName: projectName(db, story.project), built: r.built_at, label: { ...label, closed: !!story.project && !!db.prepare("SELECT 1 FROM projects WHERE path=? AND label_sens='Restricted' AND label_source='user'").get(story.project) }, context };
 }

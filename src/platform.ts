@@ -37,10 +37,9 @@ export const appEntry = (name: string, os: Os = process.platform) => os === 'dar
 
 // How to start a program found on PATH without a shell. On Windows npm installs a .cmd shim, which Node refuses to
 // run without a shell, and a shell would have to re-quote our arguments: run what the shim points at instead.
-// `also`: where the program is installed when it is not on PATH (claudeInstalls), tried in order.
-export function command(name: string, os: Os = process.platform, env: Env = process.env, also: string[] = []): { file: string; pre: string[] } {
-  const dirs = (env.PATH ?? env.Path ?? '').split(os === 'win32' ? ';' : ':').filter(Boolean);
-  if (os !== 'win32') return { file: dirs.some(d => existsSync(join(d, name))) ? name : also.find(f => existsSync(f)) ?? name, pre: [] };
+export function command(name: string, os: Os = process.platform, env: Env = process.env): { file: string; pre: string[] } {
+  if (os !== 'win32') return { file: name, pre: [] };
+  const dirs = (env.PATH ?? env.Path ?? '').split(';').filter(Boolean);
   for (const d of dirs) {
     const exe = join(d, name + '.exe');
     if (existsSync(exe)) return { file: exe, pre: [] };
@@ -50,8 +49,7 @@ export function command(name: string, os: Os = process.platform, env: Env = proc
     if (target?.endsWith('.js')) return { file: process.execPath, pre: [target] };
     if (target) return { file: target, pre: [] };
   }
-  // not on PATH: an install we know of, else spawn reports ENOENT, which the caller explains
-  return { file: also.find(f => existsSync(f)) ?? name + '.exe', pre: [] };
+  return { file: name + '.exe', pre: [] }; // not on PATH: spawn reports ENOENT, which the caller explains
 }
 
 // Where Claude Code is when it is not on PATH: the native installer's ~/.local/bin, and the copy the Claude desktop

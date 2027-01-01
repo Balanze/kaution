@@ -73,6 +73,13 @@ jobs:
           node build.js --release
       - name: Test its Rust code
         run: cd tauri && cargo test --locked
+      # The tests look inside the app's window. GitHub runs them as an administrator, and then WebView2 takes that setting from here only
+      - name: Let the tests look inside the window
+        shell: pwsh
+        run: |
+          $key = 'HKLM:\SOFTWARE\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments'
+          New-Item -Path $key -Force | Out-Null
+          Set-ItemProperty -Path $key -Name 'Kaution.exe' -Value '--remote-debugging-port=0'
       - name: Use the app
         timeout-minutes: 10
         run: |

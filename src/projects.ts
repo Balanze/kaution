@@ -13,11 +13,11 @@ function rows(db: Db, project: string | null): any[] {
   const told = digests(db);
   return (db.prepare(`SELECT s.id, s.project_path project, s.agent, s.via, s.id IN (SELECT session_id FROM sessions_gone) gone, s.model, s.started, s.ended, s.label_sens, s.label_priv, s.label_source,
       r.name title,
-      EXISTS (SELECT 1 FROM events WHERE session_id=s.id AND kind='mode' AND (tool='bypassPermissions' OR tool LIKE 'never|danger-full-access|%')) open, c.json claude
-    FROM sessions s LEFT JOIN renames r ON r.kind='session' AND r.id=s.id LEFT JOIN summaries c ON c.scope='session' AND c.id=s.id
+      EXISTS (SELECT 1 FROM events WHERE session_id=s.id AND kind='mode' AND (tool='bypassPermissions' OR tool LIKE 'never|danger-full-access|%')) open
+    FROM sessions s LEFT JOIN renames r ON r.kind='session' AND r.id=s.id
     WHERE s.project_path IS NOT NULL AND (?1 IS NULL OR s.project_path=?1) ORDER BY s.started DESC`).all(project) as any[]).map(r => {
-    const c = r.claude ? JSON.parse(r.claude) : {}, t = told.get(r.id);
-    return { ...r, title: r.title ?? t?.title ?? null, goal: c.goal ?? t?.goal ?? null, result: c.result ?? t?.result ?? null, effort: { ...t?.effort }, chapters: t?.chapters.length ?? 0, claude: undefined };
+    const t = told.get(r.id);
+    return { ...r, title: r.title ?? t?.title ?? null, goal: t?.goal ?? null, result: t?.result ?? null, effort: { ...t?.effort }, chapters: t?.chapters.length ?? 0 };
   });
 }
 

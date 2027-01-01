@@ -32,10 +32,10 @@ const me = () => who(cur.agent);
 const labels = s => `<summary>Labels ${chips(s.label)}</summary><div class="pad">${labelEditor('session', s.id, s.label)}</div>`;
 export const forget = () => { cur = null; };
 
-const title = i => cur.claude?.chapters?.[i] ?? cur.chapters[i].title;
+const title = i => cur.chapters[i].title;
 
 function frame($app) {
-  const s = cur, e = s.effort, c = s.claude, pname = s.projectName || file(s.project || '');
+  const s = cur, e = s.effort, pname = s.projectName || file(s.project || '');
   here([[pname || 'No project', '#/p/' + encodeURIComponent(s.project || '')], [s.title || 'Untitled session']]);
   document.title = `${s.title || 'Session'} | KAUTION`;
   $app.innerHTML = `
@@ -46,12 +46,10 @@ function frame($app) {
       ${permissions(s)}
       <div id="rating">${rating(s)}</div>
       <div class="want">
-        <div><h2>You wanted</h2><p>${esc(c?.goal ?? s.goal) || '<span class="muted">This session has no typed request.</span>'}</p></div>
-        <div><h2>${c ? 'You got' : 'Where it ended'}</h2><p>${esc(c?.result ?? s.result) || `<span class="muted">${me()} did not write a closing message.</span>`}</p></div>
+        <div><h2>You wanted</h2><p>${esc(s.goal) || '<span class="muted">This session has no typed request.</span>'}</p></div>
+        <div><h2>Where it ended</h2><p>${esc(s.result) || `<span class="muted">${me()} did not write a closing message.</span>`}</p></div>
       </div>
-      ${c ? `<p class="summary">${esc(c.summary)}</p>` : ''}
-      <p class="note"><button id="improve">${c ? 'Write it again' : 'Write a clearer summary'}</button>
-        <span id="improve-note">${c ? (c.stale ? 'Written by Claude, before this session’s latest work.' : 'Written by Claude.') : `Taken from your first message and ${me()}’s last one. Claude can write a better version. It uses your tokens and sends ${s.agent === 'claude-code' ? 'a masked outline' : `a masked outline of this ${me()} session to Claude`}.`}</span></p>
+      <p class="note">Taken from your first message and ${me()}’s last one.</p>
     </section>
 
     <section class="glass effort" aria-label="Effort">
@@ -66,7 +64,6 @@ function frame($app) {
     <details class="solid" id="labels">${labels(s)}</details>
     <details class="solid"><summary>Instructions in effect when it started</summary><div class="pad">${s.context.length ? `<ul class="plain">${s.context.map(x => `<li>${pathLink(x.path)} <span class="note">from ${when(x.ts)}</span></li>`).join('')}</ul>` : '<p class="note">No instructions, memory or hooks were recorded before this session.</p>'}</div></details>`;
 
-  document.getElementById('improve').onclick = improve;
   document.getElementById('rating').onclick = rate;
   document.getElementById('found').addEventListener('click', ev => { if (!ev.target.closest('#to-sensitive')) return; ev.preventDefault(); const el = document.getElementById('sensitive-list'); el.scrollIntoView(); el.focus(); });
 }
@@ -103,13 +100,6 @@ function jump(i, step = null) {
   openChapter = i; address(`/${i + 1}${step ? '?step=' + encodeURIComponent(step) : ''}`); current();
   if (view() === 'timeline') lanes?.();
   openPanelFor({ s: cur, n: i, title: title(i), step, go: jump, closed: here => { openChapter = -1; current(); lanes?.(); if (here) address(); } });
-}
-
-async function improve(ev) {
-  const note = document.getElementById('improve-note'), id = cur.id;
-  ev.target.disabled = true; note.textContent = 'Claude is reading the outline. This takes about 10 to 30 seconds.';
-  try { await post('/api/summarize?id=' + encodeURIComponent(id)); if (cur?.id !== id) return; const v = view(); cur = await story(id); frame(document.getElementById('app')); show(v); }
-  catch (e) { note.textContent = `Claude could not write the summary. ${e.message}`; ev.target.disabled = false; }
 }
 
 function show(v) {

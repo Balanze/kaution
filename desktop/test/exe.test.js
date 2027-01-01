@@ -11,7 +11,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { makeDemoHome } from './demo.ts';
 
 const BUILT = join(import.meta.dirname, '..', 'tauri', 'target', 'release'), EXE = join(BUILT, 'Kaution.exe'), FILES = join(BUILT, 'app');
-const homes = [], running = new Set(), nap = ms => new Promise(r => setTimeout(r, ms));
+const homeAt = new Map(), homes = [], running = new Set(), nap = ms => new Promise(r => setTimeout(r, ms));
 async function until(f, what, ms = 45_000) { for (const end = Date.now() + ms; Date.now() < end; await nap(150)) { const v = await f(); if (v) return v; } throw new Error('Waited too long: ' + what); }
 
 function place(port, demo = true) {
@@ -19,7 +19,8 @@ function place(port, demo = true) {
   const local = join(home, 'AppData', 'Local'); mkdirSync(local, { recursive: true });
   const env = { SystemRoot: process.env.SystemRoot, SystemDrive: process.env.SystemDrive, TEMP: process.env.TEMP, TMP: process.env.TMP, HOME: home, USERPROFILE: home, LOCALAPPDATA: local, APPDATA: join(home, 'AppData', 'Roaming'),
     ProgramFiles: join(home, 'Program Files'), CLAUDE_CONFIG_DIR: join(home, '.claude'), CODEX_HOME: join(home, '.codex'), COPILOT_HOME: join(home, '.copilot'),
-    KAUTION_DB: join(home, '.kaution', 'audit.db'), KAUTION_PORT: String(port), KAUTION_SAMPLE: '0', WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port + 100}` };
+    KAUTION_DB: join(home, '.kaution', 'audit.db'), KAUTION_PORT: String(port), KAUTION_SAMPLE: '0', WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: '--remote-debugging-port=0' };
+  homeAt.set(port, home);
   // The dashboard's own node looks for reg.exe and PowerShell in a folder that is not there, in every case: whatever a test does, it
   // can't write a sign-in entry on this computer, notify, or look at real processes. Set once node is up, as it can't start without
   env.NODE_OPTIONS = `--import=data:text/javascript,process.env.SystemRoot=${encodeURIComponent(JSON.stringify(join(home, 'none')))}`; env.PATH = join(home, 'none');
@@ -35,7 +36,16 @@ const alive = pid => { try { process.kill(pid, 0); return true; } catch { return
 const close = p => until(() => spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', `(Get-Process -Id ${p.pid}).CloseMainWindow()`], { encoding: 'utf8' }).stdout.trim() === 'True', 'the window to close');
 
 // A page of the app, asked of the page itself: the panel, or the dashboard's window
-const pages = port => fetch(`http://127.0.0.1:${port + 100}/json`).then(r => r.json()).then(l => l.filter(x => x.type === 'page')).catch(() => []);
+// The window's own browser picks a free port to be asked on, and writes it in its folder
+async function pages(port) {
+  try {
+    const chosen = readFileSync(join(homeAt.get(port), '.kaution', 'window', 'EBWebView', 'DevToolsActivePort'), 'utf8').split('\n')[0];
+    const all = await fetch(`http://127.0.0.1:${chosen}/json`, { signal: AbortSignal.timeout(10_000) }).then(r => r.json());
+    return all.filter(x => x.type === 'page');
+  } catch {
+    return []; // not open yet, or closed
+  }
+}
 const isPanel = x => x.url.includes('panel.html');
 async function page(port, pick, what) {
   const t = await until(async () => (await pages(port)).find(pick), what).catch(async e => {

@@ -105,7 +105,6 @@ button:disabled { opacity: .6; cursor: default; }
 .want { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; margin: 24px 0 18px; }
 .want h2 { font-size: 15px; color: var(--soft); margin-bottom: 4px; }
 .want p { font-size: 21px; line-height: 1.4; max-width: 34em; overflow-wrap: anywhere; }
-.summary { max-width: 72ch; margin-bottom: 14px; }
 .lead button { margin-right: 10px; }
 .guide { border-top: 1px solid var(--edge); padding-top: 14px; } .guide h2 { font-size: 15px; margin-bottom: 6px; } .guide > .note { margin-top: 10px; }
 #guide-text { max-width: 80ch; max-height: 230px; overflow: hidden; overflow-wrap: anywhere; } #guide-text.open { max-height: none; } #guide-text > * + * { margin-top: 8px; } #guide-text pre { overflow: auto; } #guide-text ul, #guide-text ol { padding-left: 22px; }

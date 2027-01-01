@@ -125,14 +125,14 @@ const fileCount = (s: any) => s.files.length ? String(s.files.length) : s.comman
 export function brief(db: Db, id: string): string | null {
   const s = getStory(db, id);
   if (!s) return null;
-  const c = s.claude, asked = asks(s), files = [...s.files].sort((a: any, b: any) => +b.inProject - +a.inProject), checks = checkLines(s.checks ?? []);
+  const asked = asks(s), files = [...s.files].sort((a: any, b: any) => +b.inProject - +a.inProject), checks = checkLines(s.checks ?? []);
   const failed = s.chapters.flatMap((ch: any) => ch.items.flatMap((i: any) => i.steps ?? []).flatMap((g: any) => g.list.filter((x: any) => x.failed)));
   const decisions = s.chapters.flatMap((ch: any) => ch.decisions).filter((d: any) => d.what !== 'stopped' || d.text);
   const said = s.chapters.flatMap((ch: any) => ch.items).findLast((i: any) => i.say)?.say;
   const out = [`# ${line(s.title) || 'Untitled session'}`,
     `${who(s.agent)}${s.model ? ` (${s.model})` : ''}, ${day(s.started)} to ${day(s.ended)}. Project: ${s.project ?? 'none'}. Session id: ${s.id}`,
-    `\n## You wanted\n${line(c?.goal ?? s.goal) || 'No typed request.'}`,
-    `\n## Where it ended\n${line(c?.result ?? s.result) || 'No closing message.'}`, ...(c?.summary ? [`\n${line(c.summary)}`] : []),
+    `\n## You wanted\n${line(s.goal) || 'No typed request.'}`,
+    `\n## Where it ended\n${line(s.result) || 'No closing message.'}`,
     ...(asked.length > 1 ? [`\n## Every request, in order (${asked.length})\nA later one can change an earlier plan.`, ...(asked.length > 22 ? [...askLines(asked.slice(0, 4), 300), `- (${asked.length - 22} more, not shown here)`, ...askLines(asked.slice(-18), 300)] : askLines(asked, 300))] : []),
     ...(decisions.length ? ['\n## Decisions', ...decisions.slice(-15).map((d: any) => `- ${d.what}${d.text ? `: ${line(d.text).slice(0, 300)}` : ''}`)] : []),
     ...(files.length ? ['\n## Files changed', ...files.slice(0, 40).map((f: any) => `- ${redact(f.path)}${fileNote(f)}`), ...(files.length > 40 ? [`- and ${files.length - 40} more`] : [])] : s.commands ? [`\n## Files changed\n${fileCount(s)[0].toUpperCase()}${fileCount(s).slice(1)}.`] : []),

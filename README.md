@@ -213,7 +213,7 @@ These are tested against made-up logs in each agent's format. Most have not been
 - **Keys are masked before they are saved.** To show you a real value, KAUTION reads it again from where it was found.
 - **No dependencies.** It uses only what comes with Node.js.
 
-**The one thing that can leave:** the *Write a clearer summary* button on a session sends a digest of it to Claude through your own Claude Code. It runs only when you click it.
+**Nothing leaves by itself.** KAUTION sends nothing from your computer. An agent can read its records only if you turn on Kaution MCP and add it to that agent; what the agent reads then goes to its own model.
 
 <details>
 <summary><b>Everything KAUTION writes outside its own folder</b></summary>

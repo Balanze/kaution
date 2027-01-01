@@ -83,7 +83,6 @@ CREATE TABLE IF NOT EXISTS file_versions (
   session_id TEXT, path TEXT, before TEXT, after TEXT, first_ts INTEGER, last_ts INTEGER, created INTEGER,
   PRIMARY KEY (session_id, path));
 CREATE TABLE IF NOT EXISTS stories (session_id TEXT PRIMARY KEY, version INTEGER, built_at INTEGER, json TEXT);
-CREATE TABLE IF NOT EXISTS summaries (scope TEXT, id TEXT, json TEXT, made_at INTEGER, PRIMARY KEY (scope, id));
 -- kinds of log record an agent wrote that its reader doesn't know
 CREATE TABLE IF NOT EXISTS gaps (agent TEXT, type TEXT, last_ts INTEGER, PRIMARY KEY (agent, type));
 -- what you said a sensitive item is for; survives re-scans

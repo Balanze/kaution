@@ -236,7 +236,7 @@ These are tested against made-up logs in each agent's format. Most have not been
 - **It mostly watches and doesn't block.** Only *ask first* can hold a step, and only in the agents you turn it on for.
 - **It doesn't prove intent.** After hidden orders it says an agent *may* have followed them.
 - **Its database is not encrypted.** Keys in it are masked, but your prompts and file paths are in there. Keep it as safe as the rest of your files.
-- **It is young.** It is version 0.1 and has been used mostly on Windows so far.
+- **It is young.** It is version 0.2 and has been used mostly on Windows so far.
 
 ## Questions
 
@@ -291,22 +291,9 @@ If you added the band to Codex, run `kaution band off codex` too. Then run `npm 
 
 </details>
 
-## Coming next
+## Contributing
 
-- [ ] **A contributing guide and a security policy**
-- [ ] **More agents confirmed on real installs**
-
-## Build on it
-
-```sh
-git clone https://github.com/Balanze/kaution.git
-cd kaution
-node bin/kaution.js open
-```
-
-It is TypeScript that Node runs as it is, with nothing to install and no build step while you work. The code is in `src/` and the dashboard is in `web/`. To add an agent, write one reader in `src/sources/`.
-
-Please never put real sessions, keys or exports in an issue or a pull request.
+Bug reports, agents confirmed on a real install, and code are all welcome. [CONTRIBUTING.md](CONTRIBUTING.md) says how to start.
 
 ## License
 

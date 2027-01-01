@@ -236,7 +236,7 @@ These are tested against made-up logs in each agent's format. Most have not been
 - **It mostly watches and doesn't block.** Only *ask first* can hold a step, and only in the agents you turn it on for.
 - **It doesn't prove intent.** After hidden orders it says an agent *may* have followed them.
 - **Its database is not encrypted.** Keys in it are masked, but your prompts and file paths are in there. Keep it as safe as the rest of your files.
-- **It is young.** It is version 0.2 and has been used mostly on Windows so far.
+- **It is young.** It is version 0.2.
 
 ## Questions
 

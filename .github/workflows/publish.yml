@@ -1,13 +1,68 @@
-# Publishes the package to npm when a version tag is pushed. The tag has to match "version" in package.json: v0.1.0 for 0.1.0.
+# Releases KAUTION when a version tag is pushed: the npm package, the Windows and Mac apps, and the Download menu of kaution.dev. The tag
+# has to match "version" in package.json: v0.1.0 for 0.1.0. Nothing is given out unless every check passes.
+#
+# Pushing to the branch "try-release", or running it from the Actions page, does the same up to the point where things are given out.
 name: Publish
 on:
   push:
     tags: ['v*']
+    branches: [try-release]
+  workflow_dispatch:
 permissions:
   contents: read
-  id-token: write # lets npm confirm that the package was built here
+concurrency:
+  group: publish-${{ github.ref }}
 jobs:
-  publish:
+  ready:
+    name: Ready to release
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v6
+      - id: version
+        run: echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+      - name: The tag matches the version
+        if: github.ref_type == 'tag'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          if [ "$GITHUB_REF_NAME" != "v$VERSION" ]; then
+            echo "::error::The tag is $GITHUB_REF_NAME, but package.json says $VERSION"
+            exit 1
+          fi
+      - name: The keys a release needs are there
+        env:
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+          SITE_TOKEN: ${{ secrets.SITE_TOKEN }}
+          IS_RELEASE: ${{ github.ref_type == 'tag' }}
+        run: |
+          for name in NPM_TOKEN SITE_TOKEN; do
+            if [ -z "${!name}" ]; then
+              missing="$missing $name"
+            fi
+          done
+          if [ -z "$missing" ]; then
+            echo "All there"
+          elif [ "$IS_RELEASE" = true ]; then
+            echo "::error::Add these secrets first:$missing"
+            exit 1
+          else
+            echo "::warning::A release will need these secrets:$missing"
+          fi
+
+  checks:
+    name: Checks
+    needs: ready
+    uses: ./.github/workflows/checks.yml
+    with:
+      sign: true
+    secrets: inherit
+
+  files:
+    name: Gather the files
+    needs: [ready, checks]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -15,24 +70,87 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: '24'
+          package-manager-cache: false
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: app-*
+          merge-multiple: true
+          path: release
+      - name: Add the package and the checksums
+        run: |
+          npm pack --pack-destination release
+          cd release
+          sha256sum -- * > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+          ls -l
+      - uses: actions/upload-artifact@v6
+        with:
+          name: release
+          path: release
+          if-no-files-found: error
+
+  publish:
+    name: Give it out
+    if: github.ref_type == 'tag'
+    needs: [ready, files]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write # makes the release
+      id-token: write # lets npm confirm that the package was built here
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
           registry-url: 'https://registry.npmjs.org'
           package-manager-cache: false
-      - name: The tag matches the version
+      - uses: actions/download-artifact@v7
+        with:
+          name: release
+          path: release
+      # A draft, which nobody sees, until npm has the package too. Run again after a failure, it goes on where it stopped
+      - name: Put the files in a draft release
+        env:
+          FIRST_TIME: |
+            **The first time you open the app**, your computer warns you, as the apps are not signed yet.
+
+            - **Mac** (Apple silicon, macOS 13.5 or newer): move Kaution to Applications and open it once. Then choose **Open Anyway** in System Settings, Privacy & Security.
+            - **Windows** (64-bit): choose **More info**, then **Run anyway**.
+
+            `SHA256SUMS.txt` has the checksums of both files.
         run: |
-          version="$(node -p "require('./package.json').version")"
-          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
-            echo "::error::The tag is $GITHUB_REF_NAME, but package.json says $version"
-            exit 1
-          fi
-      - name: Pack it, install it and start it
-        run: |
-          mkdir "$RUNNER_TEMP/pack" "$RUNNER_TEMP/app"
-          npm pack --pack-destination "$RUNNER_TEMP/pack"
-          cd "$RUNNER_TEMP/app"
-          npm init -y > /dev/null
-          npm install "$RUNNER_TEMP"/pack/kaution-*.tgz
-          npx --no-install kaution --help
-      - name: Publish the package that was checked
-        run: npm publish "$RUNNER_TEMP"/pack/kaution-*.tgz --provenance --access public
+          cd release
+          sha256sum --check SHA256SUMS.txt
+          gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --draft --verify-tag --generate-notes --notes "$FIRST_TIME" --title "KAUTION ${GITHUB_REF_NAME#v}"
+          gh release upload "$GITHUB_REF_NAME" --clobber ./*.exe ./*.dmg SHA256SUMS.txt
+      - name: Publish to npm
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          if npm view "kaution@${GITHUB_REF_NAME#v}" version 2> /dev/null | grep -q .; then
+            echo "npm already has it"
+          else
+            npm publish ./release/kaution-*.tgz --provenance --access public
+          fi
+      - name: Show the release
+        run: gh release edit "$GITHUB_REF_NAME" --draft=false --latest
+
+  site:
+    name: Tell kaution.dev
+    if: github.ref_type == 'tag'
+    needs: [ready, publish]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # Starts "Downloads" in the site's repo, which fetches the apps, checks them against these checksums and links to them
+      - name: Start the site's own action
+        env:
+          GH_TOKEN: ${{ secrets.SITE_TOKEN }}
+          VERSION: ${{ needs.ready.outputs.version }}
+        run: |
+          curl -sSfL --retry 5 --retry-all-errors -o SHA256SUMS.txt "https://github.com/$GITHUB_REPOSITORY/releases/download/v$VERSION/SHA256SUMS.txt"
+          jq -n --arg version "$VERSION" --rawfile sums SHA256SUMS.txt '{event_type: "release", client_payload: {version: $version, checksums: $sums}}' |
+            gh api --method POST repos/Balanze/kaution-site/dispatches --input -

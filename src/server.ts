@@ -55,7 +55,8 @@ import { projectMemory } from './project-memory.ts';
 import { auditLog, logAction, toCsv, toJsonl } from './auditlog.ts';
 import { fingerprint, seal, sealQuietly } from './chain.ts';
 import { ask, SUGGESTED } from './ask.ts';
-import { isOn, role, running, stamp, turnOff, turnOn } from './background.ts';
+import { isOn, pause, role, running, stamp, turnOff, turnOn } from './background.ts';
+import { atWork, needsYou, settings, statsOf, type Stats, type Tray } from './tray.ts';
 import { claudeBand, claudeOff, claudeOn, claudeState } from './band.ts';
 import { askAgents, askSetup, turnAsk } from './ask-agents.ts';
 import { tryIt } from './cli/background.ts';
@@ -145,6 +146,27 @@ export function api(db: Db, dirs?: Dirs, live?: Live) {
       ...(half ? { first: true } : {}), state: half && !open.red ? 'reading' : state, real, score: half ? null : p.score, posture: half ? 0 : p.checks.filter(c => c.status === 'warn' || c.status === 'fail').length, guardrails: g.agents.reduce((n, a) => n + a.list.filter(s => s.key).length, 0),
       usage: null, costs: null, evals: null, ...arrows(compare) } }).nav;
   };
+  // For the desktop app, which asks every few seconds: what needs you is looked up again only when something changed, and less often when looking is slow
+  let inTray: { at: number; took: number; seen: number; v: ReturnType<typeof needsYou> } | null = null;
+  // Home's numbers take longer, so they are worked out after an answer, for the next one. An old one is shown until then
+  let inStats: { at: number; took: number; seen: number } | null = null, stats: Stats | null = null;
+  const statsNow = (seen: number, reading: boolean) => {
+    const now = Date.now(), was = inStats, newDay = was && new Date(was.at).getDate() !== new Date(now).getDate();
+    if (!was || (newDay || was.seen !== seen) && now - was.at > Math.max(reading ? 3000 : 60_000, was.took * 20)) {
+      inStats = { at: now, took: was?.took ?? 0, seen };
+      setTimeout(() => {
+        try { const from = Date.now(); stats = statsOf(nav(), usage(db, rangeOf(k => k === 'range' ? 'today' : '')).total); inStats = { at: from, took: Date.now() - from, seen }; }
+        catch (e) { console.error('the numbers for the app failed:', e); }
+      }, 50).unref();
+    }
+    return stats;
+  };
+  const tray = (): Tray => {
+    const now = Date.now(), seen = live?.changed?.() ?? 0;
+    if (!inTray || inTray.seen !== seen && now - inTray.at > Math.max(3000, inTray.took * 20)) { const v = needsYou(db, checksNow()); inTray = { at: now, took: Date.now() - now, seen, v }; }
+    const reading = live?.firstTime?.() ?? false;
+    return { ...settings(db, now), reading, ...inTray.v, ...atWork(db, now), stats: statsNow(seen, reading) };
+  };
   const foundNow = () => live?.found().agents ?? (dirs ? detectAgents(dirs, places.home, places.apps, places.os, places.env) : []);
   const costsOf = (r: Range) => costs(db, r, Date.now(), new Map(foundNow().filter((a: any) => a.host).map((a: any) => [a.id, a.host]))); // host: the agent it runs on, whose prices it has
   const guards = (keep: (i: Access) => boolean = () => true) => {
@@ -175,7 +197,7 @@ export function api(db: Db, dirs?: Dirs, live?: Live) {
     return { ok: true };
   };
   return {
-    nav, changed: () => { side = null; },
+    nav, tray, changed: () => { side = null; inTray = null; inStats = null; },
     agentNamed: (said: string) => agentOf(said, foundNow()),
     // How the work held up and went (evals.ts), with the speed and errors agents sent (telemetry.ts) beside each agent, model and project
     performance: (r: Range, port: number, refused: number | null) => {
@@ -403,6 +425,8 @@ export function serve(db: Db, port: number, dirs?: Dirs, live?: Live) {
         case 'GET /api/home': return send(200, a.home());
         case 'GET /api/connector': return send(200, a.connector());
         case 'GET /api/nav': return send(200, a.nav());
+        case 'GET /api/tray': return send(200, a.tray());
+        case 'POST /api/pause': return send(200, { paused: pause(db, (await body(req)).minutes) });
         case 'POST /api/open': return send(200, a.open(await body(req)));
         case 'GET /api/projects': return send(200, a.projects());
         case 'GET /api/project': { const p = a.project(q('path')); return p ? send(200, p) : send(404, { error: 'That project is not in the audit log.' }); }

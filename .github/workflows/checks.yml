@@ -1,0 +1,156 @@
+# Checks the npm package on Windows, macOS and Linux, and builds and tests the Windows and Mac apps on made-up data. It runs for every
+# pull request and every change to main, and a release runs it too (publish.yml). The apps and the tests' pictures are kept with the run.
+name: Checks
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_call:
+    inputs:
+      sign:
+        description: Sign the Mac app and have Apple check it, once the keys for that are added
+        type: boolean
+        default: false
+permissions:
+  contents: read
+env:
+  APP_NODE: '26.15.1' # goes inside the apps
+jobs:
+  package:
+    name: npm, ${{ matrix.os }}, Node ${{ matrix.node }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        node: ['22.20.0', '24.7.0', '26.15.1'] # the oldest that package.json allows, and the newest
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: ${{ matrix.node }}
+          package-manager-cache: false
+      - name: Pack it, install it and run it
+        run: |
+          mkdir ../pack ../app
+          npm pack --pack-destination ../pack
+          cd ../app
+          npm init -y > /dev/null
+          npm install ../pack/kaution-*.tgz
+          npx --no-install kaution --version
+          npx --no-install kaution scan
+      - name: What the desktop app is told
+        if: matrix.node == env.APP_NODE
+        run: node --test --disable-warning=ExperimentalWarning desktop/test/tray.test.js
+
+  windows:
+    name: Windows app
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: ${{ env.APP_NODE }}
+          package-manager-cache: false
+      - uses: actions/cache@v5
+        with:
+          path: |
+            ~/.cargo/registry
+            desktop/tauri/target
+          key: windows-${{ hashFiles('desktop/tauri/Cargo.lock') }}
+      - name: Build
+        run: |
+          npm ci --no-audit --no-fund
+          node build.js --release
+      - name: Test its Rust code
+        run: cd tauri && cargo test --locked
+      - name: Use the app and its installer
+        run: |
+          mkdir -p out/shots
+          KAUTION_SHOTS="$(cygpath -w "$PWD/out/shots")" node --test --test-reporter=spec --disable-warning=ExperimentalWarning test/exe.test.js
+          node --test --test-reporter=spec --disable-warning=ExperimentalWarning test/installer.test.js
+      - uses: actions/upload-artifact@v6
+        with:
+          name: app-windows
+          path: desktop/out/*.exe
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: pictures-windows
+          path: desktop/out/shots
+
+  mac:
+    name: Mac app
+    runs-on: macos-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: ${{ env.APP_NODE }}
+          package-manager-cache: false
+      - uses: actions/cache@v5
+        with:
+          path: |
+            ~/.cargo/registry
+            desktop/tauri/target
+          key: mac-${{ runner.arch }}-${{ hashFiles('desktop/tauri/Cargo.lock') }}
+      # Tauri signs with these, and has Apple check the app. Without them the app is not signed, and macOS warns about it
+      - name: Get Apple's keys
+        if: inputs.sign
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+          APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+        run: |
+          for name in APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_SIGNING_IDENTITY APPLE_API_ISSUER APPLE_API_KEY APPLE_API_KEY_P8; do
+            if [ -z "${!name}" ]; then
+              echo "$name is not set, so the Mac app is not signed"
+              exit 0
+            fi
+          done
+          umask 077
+          printf '%s\n' "$APPLE_API_KEY_P8" > "$RUNNER_TEMP/apple-key.p8"
+          {
+            echo "APPLE_CERTIFICATE=$(printf '%s' "$APPLE_CERTIFICATE" | tr -d '[:space:]')"
+            echo "APPLE_CERTIFICATE_PASSWORD=$APPLE_CERTIFICATE_PASSWORD"
+            echo "APPLE_SIGNING_IDENTITY=$APPLE_SIGNING_IDENTITY"
+            echo "APPLE_API_ISSUER=$APPLE_API_ISSUER"
+            echo "APPLE_API_KEY=$APPLE_API_KEY"
+            echo "APPLE_API_KEY_PATH=$RUNNER_TEMP/apple-key.p8"
+          } >> "$GITHUB_ENV"
+      - name: Build
+        run: |
+          npm ci --no-audit --no-fund
+          node build.js --release
+      - name: Test its Rust code
+        run: cd tauri && cargo test --locked
+      - name: Use the app
+        run: node --test --test-reporter=spec --disable-warning=ExperimentalWarning test/mac.test.js
+      - uses: actions/upload-artifact@v6
+        with:
+          name: app-mac
+          path: desktop/out/*.dmg
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: pictures-mac
+          path: desktop/out/shots

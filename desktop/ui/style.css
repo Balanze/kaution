@@ -1,0 +1,65 @@
+/* The dashboard's own colours (web/style.css) */
+:root { color-scheme: light dark; --page: #fff; --ink: #1d1b2e; --soft: #5f5b73; --line: #e4e1ee; --wash: #f6f5fb; --red: #c0392b; --accent: #0b7268; }
+@media (prefers-color-scheme: dark) { :root { --page: #16181d; --ink: #eceef1; --soft: #9aa3ad; --line: #2a2e35; --wash: #22262d; --red: #ff8a7a; --accent: #3cc4b5; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 13px/1.4 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; user-select: none; cursor: default; }
+h1, h2, p { margin: 0; }
+button { font: inherit; color: inherit; background: none; border: 1px solid var(--line); border-radius: 6px; padding: 5px 10px; }
+button:hover { background: var(--wash); }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.soft { color: var(--soft); font-size: 12px; }
+
+#panel { padding: 14px; }
+#panel h1 { font-size: 15px; font-weight: 600; }
+#panel h1.red { color: var(--red); }
+#panel h2 { font-size: 12px; font-weight: 400; color: var(--soft); margin-top: 14px; }
+.row { display: block; width: 100%; text-align: left; margin-top: 6px; padding: 8px 10px; }
+.row > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row b { font-weight: 600; }
+.foot { display: flex; gap: 8px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+#error:empty { display: none; }
+#error { color: var(--red); margin-top: 8px; }
+
+#badge { display: none; }
+
+/* On a Mac: a quarter see-through. The blur the system puts behind the window (make_panel in main.rs) lets 46% through, and --glass over
+   it takes that to 25%. The system makes the blur solid when "Reduce transparency" is on. Text is darker and lighter than elsewhere, as any wallpaper can be behind it */
+.mac { --glass: #ffffff75; --red: #96120c; --soft: #2b2838; --line: #1d1b2e26; --wash: #1d1b2e14; --tile: #ffffff8c; --good: #1f9a8d; --warn: #c77700; --bad: #e5383b; }
+@media (prefers-color-scheme: dark) { .mac { --glass: #14161b75; --red: #ffc0b7; --soft: #e3e6eb; --warn: #f0a51b; --line: #ffffff26; --wash: #ffffff1f; --tile: #1416198c; } }
+.mac body { background: none; font-family: -apple-system, system-ui, sans-serif; }
+.mac #panel { background: var(--glass); border-radius: 12px; }
+.mac header { display: flex; align-items: center; gap: 14px; min-height: 48px; }
+.mac #head { min-width: 0; overflow-wrap: anywhere; }
+.mac .foot button { border-color: transparent; background: var(--wash); }
+.mac .row { width: calc(100% + 16px); margin: 2px -8px 0; padding: 6px 8px; border-color: transparent; border-radius: 8px; }
+.numbers { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-top: 10px; }
+.numbers button { padding: 4px 4px 6px; border-color: transparent; text-align: center; }
+.numbers button > * { display: block; }
+.numbers b { font-size: 22px; line-height: 1.2; font-weight: 600; font-variant-numeric: tabular-nums; }
+.numbers i { height: 4px; margin-top: 5px; border-radius: 2px; background: var(--line); }
+.numbers .good { background: var(--good); } .numbers .warn { background: var(--warn); } .numbers .bad { background: var(--bad); }
+.current { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 12px; width: 100%; margin-top: 10px; padding: 8px 10px; border-radius: 10px; background: var(--tile); text-align: left; }
+.current div > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.current b { font-weight: 600; }
+.today { display: flex; align-items: baseline; gap: 14px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+.today b { font-weight: 600; }
+.today + .foot { margin-top: 2px; border-top: 0; padding-top: 8px; }
+
+/* The logo's light, with the colours and the rings of Home's (web/style.css) */
+.mac #badge { display: block; flex: none; width: 44px; height: 44px; margin: 4px; overflow: visible; --edge: #0a5a52; --mark: #0a5a52; --g1: #f2fffc; --g2: #b9ece5; --g3: #8edcd2; }
+@media (prefers-color-scheme: dark) { .mac #badge { --edge: #22a699; } }
+.mac #badge[data-state="alert"] { --edge: #d3202c; --mark: #d3202c; --g1: #fff1f0; --g2: #fbcfcf; --g3: #f5a9ab; }
+@media (prefers-color-scheme: dark) { .mac #badge[data-state="alert"] { --edge: #f04a50; } }
+.mac #badge[data-state=""] { --edge: #8b8f98; --mark: #6b6f78; --g1: #f4f4f6; --g2: #dcdde2; --g3: #c6c8cf; }
+#badge stop { stop-color: var(--g1); } #badge stop:nth-child(2) { stop-color: var(--g2); } #badge stop:nth-child(3) { stop-color: var(--g3); }
+#badge .face { stroke: var(--edge); stroke-width: 10; } #badge .angle { fill: #17181a; }
+#badge .bang { fill: var(--mark); transform-box: fill-box; transform-origin: center; transform: scaleY(-1); transition: transform 450ms ease-in-out; }
+#badge[data-state="alert"] .bang { transform: none; }
+#badge .ripple { fill: none; stroke: var(--edge); stroke-width: 8; opacity: 0; transform-origin: 120px 120px; }
+#badge[data-state="alert"] .ripple { animation: ripple 2.4s ease-out 225ms infinite; } #badge[data-state="alert"] .ripple.b { animation-delay: 1425ms; }
+@keyframes ripple { 0% { opacity: .7; transform: scale(1); } 75%, 100% { opacity: 0; transform: scale(1.3); } }
+@media (prefers-reduced-motion: reduce) { #badge .bang { transition: none; } #badge[data-state="alert"] :is(.ripple, .ripple.b) { animation: none; } }
+
+#start { min-height: 100vh; display: grid; place-content: center; justify-items: center; gap: 12px; text-align: center; padding: 24px; }
+#start h1 { font-size: 18px; font-weight: 600; }
+#start pre { max-width: 640px; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; color: var(--soft); user-select: text; }

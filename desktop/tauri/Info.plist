@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+	<!-- In the menu bar. It is in the Dock only while the dashboard's window is open (main.rs) -->
+	<key>LSUIElement</key><true/>
+	<!-- "kaution:" opens a page of the dashboard -->
+	<key>CFBundleURLTypes</key><array><dict>
+		<key>CFBundleURLName</key><string>Kaution</string>
+		<key>CFBundleURLSchemes</key><array><string>kaution</string></array>
+	</dict></array>
+	<!-- The window shows the dashboard from this computer, over http -->
+	<key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
+</dict></plist>

@@ -11,39 +11,49 @@ import { remove } from './disk.ts';
 import type { Db } from './db.ts';
 import { starter } from './band.ts';
 import { isDemo } from './own.ts';
-import { named, regRun } from './notify.ts';
+import { appExe, named, regRun } from './notify.ts';
 
 // ---------- Kept answers ----------
 export const setting = (db: Db, key: string): string | null => (db.prepare('SELECT value FROM settings WHERE key=?').get(key) as any)?.value ?? null;
 export const keep = (db: Db, key: string, value: string) => { db.prepare('INSERT OR REPLACE INTO settings VALUES (?, ?)').run(key, value); };
 export const isOn = (db: Db) => setting(db, 'background') === 'on';
+// Notifications can be held back for a while. Everything is still watched and recorded, and shown where you look
+export const pausedUntil = (db: Db, now = Date.now()): number | null => { const until = Number(setting(db, 'paused_until')); return until > now ? until : null; };
+export const MAX_PAUSE = 24 * 60;
+export function pause(db: Db, minutes: unknown, now = Date.now()): number | null {
+  const m = Number(minutes); if (!Number.isInteger(m) || m < 0 || m > MAX_PAUSE) throw new Error(`Notifications can be paused for up to ${MAX_PAUSE} minutes.`);
+  keep(db, 'paused_until', String(m ? now + m * 60_000 : 0)); return pausedUntil(db, now);
+}
 
 // ---------- The sign-in entry ----------
 type Env = Record<string, string | undefined>;
 export type Sys = { os: NodeJS.Platform; home: string; env: Env; reg: (args: string[]) => void; has: (args: string[]) => boolean };
 export const system = (): Sys => ({ os: process.platform, home: homedir(), env: process.env, reg: regRun, has: a => spawnSync(join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'reg.exe'), a, { windowsHide: true, stdio: 'ignore' }).status === 0 });
-const ENTRY = fileURLToPath(new URL('./at-signin.ts', import.meta.url)), RUN = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run', ID = 'com.kaution.background';
+const ENTRY = fileURLToPath(new URL('./at-signin.ts', import.meta.url)), RUN = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run', ID = 'com.kaution.background', APP_ID = 'com.kaution.app';
 // What is run: node, a file of ours, and the file that keeps what was set by hand (another database, port or agent folder) and your PATH
 export const signin = (dbFile: string) => { const l = starter(); return { node: l.command, args: [ENTRY, join(dirname(dbFile), 'background.json')], env: l.env }; };
 const xml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'), quoted = (s: string) => `"${s.replace(/([\\"`$])/g, '\\$1')}"`.replace(/%/g, '%%').replace(/\\/g, '\\\\');
 export const entryFile = (s: Sys) => s.os === 'win32' ? null : s.os === 'darwin' ? join(s.home, 'Library', 'LaunchAgents', `${ID}.plist`) : join(s.env.XDG_CONFIG_HOME || join(s.home, '.config'), 'autostart', 'kaution.desktop');
-export function entryText(os: NodeJS.Platform, node: string, args: string[]): string {
+export function entryText(os: NodeJS.Platform, node: string, args: string[], id = ID): string {
   const all = [node, ...args];
   if (os === 'win32') return `conhost.exe --headless ${all.map(w => `"${w}"`).join(' ')}`; // headless: a program for the terminal, with no window
-  if (os === 'darwin') return `<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n<plist version="1.0"><dict>\n<key>Label</key><string>${ID}</string>\n<key>ProgramArguments</key><array>${all.map(w => `<string>${xml(w)}</string>`).join('')}</array>\n<key>RunAtLoad</key><true/>\n<key>ProcessType</key><string>Background</string>\n</dict></plist>\n`;
+  if (os === 'darwin') return `<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n<plist version="1.0"><dict>\n<key>Label</key><string>${id}</string>\n<key>ProgramArguments</key><array>${all.map(w => `<string>${xml(w)}</string>`).join('')}</array>\n<key>RunAtLoad</key><true/>\n${id === ID ? '<key>ProcessType</key><string>Background</string>\n' : ''}</dict></plist>\n`;
   return `[Desktop Entry]\nType=Application\nName=KAUTION\nComment=Real-time alerts about your coding agents\nExec=${all.map(quoted).join(' ')}\nTerminal=false\nNoDisplay=true\n`;
 }
+// The desktop app's icon starts with the watching, so the two go on and off together
+const APP_RUN = 'KAUTION app';
+export const appFile = (s: Sys) => s.os === 'darwin' ? join(s.home, 'Library', 'LaunchAgents', `${APP_ID}.plist`) : null;
 export const hasEntry = (s: Sys) => { const f = entryFile(s); return f ? existsSync(f) : s.has(['query', RUN, '/v', 'KAUTION']); };
 function addEntry(s: Sys, dbFile: string) {
-  const { node, args, env } = signin(dbFile), f = entryFile(s), text = entryText(s.os, node, args);
+  const { node, args, env } = signin(dbFile), f = entryFile(s), app = appExe(), af = appFile(s), text = entryText(s.os, node, args);
   // The system starts it with a short PATH of its own, on a Mac without Homebrew's folder: agents found by their program would go missing
   const PATH = s.env.PATH ?? s.env.Path, kept = PATH ? { ...env, PATH } : env;
   mkdirSync(dirname(dbFile), { recursive: true }); writeFileSync(args[1], JSON.stringify({ env: kept }, null, 2));
-  if (f) { mkdirSync(dirname(f), { recursive: true }); writeFileSync(f, text); } else { s.reg(['add', RUN, '/v', 'KAUTION', '/t', 'REG_SZ', '/d', text, '/f']); s.reg(named.args); }
+  if (f) { mkdirSync(dirname(f), { recursive: true }); writeFileSync(f, text); if (af && app) writeFileSync(af, entryText(s.os, app, ['--hidden'], APP_ID)); } else { s.reg(['add', RUN, '/v', 'KAUTION', '/t', 'REG_SZ', '/d', text, '/f']); s.reg(named.args); if (app) s.reg(['add', RUN, '/v', APP_RUN, '/t', 'REG_SZ', '/d', `"${app}" --hidden`, '/f']); }
 }
 function dropEntry(s: Sys, dbFile: string) {
-  const f = entryFile(s); if (f) remove(f);
-  else { if (hasEntry(s)) s.reg(['delete', RUN, '/v', 'KAUTION', '/f']); if (s.has(['query', named.undo[1]])) s.reg(named.undo); }
+  const f = entryFile(s), af = appFile(s); if (f) { remove(f); if (af) remove(af); }
+  else { if (hasEntry(s)) s.reg(['delete', RUN, '/v', 'KAUTION', '/f']); if (s.has(['query', RUN, '/v', APP_RUN])) s.reg(['delete', RUN, '/v', APP_RUN, '/f']); if (s.has(['query', named.undo[1]])) s.reg(named.undo); }
   remove(join(dirname(dbFile), 'background.json'));
 }
 

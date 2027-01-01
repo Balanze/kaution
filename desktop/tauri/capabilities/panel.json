@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "panel",
+  "description": "What the small panel beside the clock may do",
+  "windows": ["panel"],
+  "permissions": ["core:event:default", "allow-now", "allow-act", "allow-fit"]
+}

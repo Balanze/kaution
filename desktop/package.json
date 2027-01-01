@@ -1,0 +1,14 @@
+{
+  "name": "kaution-desktop",
+  "version": "0.1.0",
+  "description": "Builds Kaution for Windows and Mac: an icon beside the clock or in the menu bar, a small panel, and the KAUTION dashboard in a window, with nothing to install first.",
+  "private": true,
+  "type": "module",
+  "os": ["win32", "darwin"],
+  "engines": { "node": ">=24.7" },
+  "scripts": {
+    "build": "node build.js",
+    "test": "node --test --disable-warning=ExperimentalWarning \"test/*.test.js\""
+  },
+  "devDependencies": { "@tauri-apps/cli": "2.13.1" }
+}

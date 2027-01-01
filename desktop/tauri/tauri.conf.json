@@ -1,0 +1,26 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Kaution",
+  "mainBinaryName": "Kaution",
+  "identifier": "io.github.balanze.kaution",
+  "build": { "frontendDist": "../ui" },
+  "app": {
+    "withGlobalTauri": true,
+    "macOSPrivateApi": true,
+    "windows": [],
+    "security": { "csp": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src ipc: http://ipc.localhost" }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "publisher": "Balanze",
+    "homepage": "https://github.com/Balanze/kaution",
+    "category": "DeveloperTool",
+    "shortDescription": "See and govern what AI coding agents do on your computer",
+    "icon": ["../app/icon.ico"],
+    "resources": { "../build/app/": "app/" },
+    "windows": {
+      "nsis": { "installMode": "currentUser", "installerIcon": "../app/icon.ico", "installerHooks": "installer.nsh" }
+    }
+  }
+}

@@ -4,7 +4,7 @@
 // notification can show on a locked screen.
 import type { Db } from './db.ts';
 import { alerts } from './alerts.ts';
-import { isOn } from './background.ts';
+import { isOn, pausedUntil } from './background.ts';
 import { caseId } from './cases.ts';
 import { projectName } from './names.ts';
 import type { Note } from './notify.ts';
@@ -14,7 +14,7 @@ import { who } from '../web/ui.js';
 const RECENT = 600_000, AGAIN = 3_600_000; // the same thing done again is told again, at most once an hour
 
 export function untold(db: Db, port: number, now = Date.now()): Note | null {
-  if (!isOn(db)) return null;
+  if (!isOn(db) || pausedUntil(db, now)) return null;
   const maybe = new Set((db.prepare(`SELECT a.id FROM alerts a LEFT JOIN alerts_told t ON t.id=a.id WHERE a.level='act' AND a.state='new' AND a.last_at>?1 AND (t.id IS NULL OR a.event IS NOT NULL AND t.event IS NOT a.event AND t.at<?2)`).all(now - RECENT, now - AGAIN) as any[]).map(r => r.id));
   if (!maybe.size) return null;
   const list = alerts(db).alerts.filter((a: any) => maybe.has(a.id) && a.status === 'new' && a.level === 'act'); if (!list.length) return null;

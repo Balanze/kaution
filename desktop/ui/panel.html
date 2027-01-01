@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>Kaution</title><link rel="stylesheet" href="style.css">
+<main id="panel">
+  <header>
+    <!-- Home's status light, small (web/pages/home.js). It stays on the page while the rest is drawn again, so its rings don't start over -->
+    <svg id="badge" viewBox="0 0 240 240" aria-hidden="true">
+      <defs><radialGradient id="glass" cx=".35" cy=".25" r=".9"><stop offset="0"/><stop offset=".55"/><stop offset="1"/></radialGradient></defs>
+      <circle class="ripple" cx="120" cy="120" r="112"/><circle class="ripple b" cx="120" cy="120" r="112"/>
+      <circle class="face" cx="120" cy="120" r="112" fill="url(#glass)"/>
+      <g transform="translate(75.7 54) scale(.275)"><path class="bang" d="M0 0H104L86 360H18ZM8 392H96V480H8Z"/><path class="angle" d="M128 178L322 0V124L195.6 240L322 356V480L128 302Z"/></g>
+    </svg>
+    <div id="head"></div>
+  </header>
+  <div id="body"></div><p id="error" aria-live="polite"></p>
+</main>
+<script src="panel.js" type="module"></script></html>

@@ -43,7 +43,9 @@ npx kaution open
 
 That starts the dashboard and opens it. Your newest sessions show first, and older history fills in behind the page.
 
-To keep it, and to type just `kaution` from any folder:
+**Prefer an app?** [Kaution for Windows and Mac](https://github.com/Balanze/kaution/releases/latest) needs no Node.js. It puts an icon beside the clock or in the menu bar that says when an agent needs you, and opens the same dashboard in its own window. The apps are not signed yet, so your computer warns you the first time: on a Mac, open it once and choose **Open Anyway** in System Settings, Privacy & Security; on Windows, choose **More info**, then **Run anyway**. [How it works](desktop/README.md)
+
+To keep the npm version, and to type just `kaution` from any folder:
 
 ```sh
 npm install -g kaution

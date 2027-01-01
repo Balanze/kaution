@@ -19,7 +19,7 @@ import { SIGNS, unpack } from './inject.ts';
 export type Member = { kind: Kind; ref: string };
 type Source = 'Alerts' | 'Sensitive data' | 'Security posture';
 type Part = Member & { source: Source; title: string; detail: string; level: Level; why: string; verdict: Verdict; muted?: boolean; back?: boolean; project: string | null; agent: string | null; first: number | null; last: number | null; rule: string; path?: string | null; event?: string | null; item?: any; session?: string | null; auto?: boolean };
-export type Case = { id: string; title: string; detail: string; level: Level; why: string; status: 'new' | 'real' | 'closed' | 'noted'; verdict: Verdict; back: boolean; sources: Source[]; projects: { path: string; name: string }[]; agent: string | null; first: number | null; last: number | null; rule: string; members: Member[]; there: boolean; auto: boolean; muted: boolean }; // auto: closed as a false alarm by KAUTION, not by you
+export type Case = { id: string; title: string; detail: string; level: Level; why: string; status: 'new' | 'real' | 'closed' | 'noted'; verdict: Verdict; back: boolean; sources: Source[]; projects: { path: string; name: string }[]; agent: string | null; first: number | null; last: number | null; rule: string; session: string | null; members: Member[]; there: boolean; auto: boolean; muted: boolean }; // auto: closed as a false alarm by KAUTION, not by you
 
 // What makes two items one problem: the same value in any project, the same connector. The id is a short hash, so an address
 // never holds a masked value or a path.
@@ -50,7 +50,7 @@ function make(db: Db, l: Part[], name: (p: string) => string): Case {
   const num = (v: (number | null)[]) => v.filter((x): x is number => !!x);
   return { id: caseId(l[0].kind, l[0].ref), title: lead.title, detail: data?.detail ?? lead.detail, level: top.level, why: muted && verdict === 'new' ? `You muted this kind of alert, under Alert rules. ${top.why}` : top.why || lead.why, verdict,
     status: verdict === 'new' ? muted || top.level === 'noted' ? 'noted' : 'new' : verdict === 'real' ? 'real' : 'closed', back: l.some(p => p.back), sources: [...new Set(l.map(p => p.source))],
-    projects: [...new Set(l.map(p => p.project).filter((p): p is string => !!p))].map(path => ({ path, name: name(path) })), agent: l.find(p => p.agent)?.agent ?? null, rule: lead.rule,
+    projects: [...new Set(l.map(p => p.project).filter((p): p is string => !!p))].map(path => ({ path, name: name(path) })), agent: l.find(p => p.agent)?.agent ?? null, rule: lead.rule, session: lead.session ?? l.find(p => p.session)?.session ?? data?.item?.uses.at(-1)?.session ?? null,
     first: num(l.map(p => p.first)).sort((a, b) => a - b)[0] ?? null, last: num(l.map(p => p.last)).sort((a, b) => b - a)[0] ?? null, members: [...new Map(l.map(p => [p.kind + p.ref, { kind: p.kind, ref: p.ref }])).values()], there: l.some(p => p.item?.there), auto: verdict === 'false' && l.some(p => p.auto), muted: muted && verdict === 'new' };
 }
 const grouped = (db: Db, checks: Check[]) => Object.values(Object.groupBy(parts(db, checks), p => keyOf(p.kind, p.ref))) as Part[][];
